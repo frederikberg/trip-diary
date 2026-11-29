@@ -12,8 +12,9 @@ browser ──► Caddy ──► trip.example.org       ──► trip-diary   
 trip-diary ──► Immich (photos and videos, read-only key)
 ```
 
-- **Two hostnames, one app.** The public host (`server.public_url`) serves view links and can
-  never edit. The editing host (`server.edit_url`) is the only place a request can be the
+- **Two hostnames, one app.** The public host (`server.public_url`) serves view links and never
+  edits a trip. A map's write link does edit its map there, without a login: the link is the
+  permission, and the app always hands map links out on the public host. The editing host (`server.edit_url`) is the only place a request can be the
   editor's. A browser's draft notes and queued placements live per origin, so they stay on the host
   where they were made.
 - **The login is the proxy's.** The app keeps no session, cookie or password. The proxy puts an
@@ -40,6 +41,11 @@ Writes must also carry an `Origin` equal to `server.edit_url`. That is safe only
 - strips the identity header on every other host and route;
 - is the only way to reach the app: publishing the app's port to the internet lets anybody send
   the header themselves. Keep it on an internal network, or bind it to `127.0.0.1`.
+
+A map link opened on the editing host by someone without a login meets the sign-in. Links the app
+hands out never point there, but one copied from the address bar can: a route that sends `/m/` on
+the editing host to the same path on the public host, for requests without the proxy's session
+cookie, makes such a link work for everyone (the editor, logged in, keeps the editing host).
 
 The example Caddyfile does this: `forward_auth` copies the header from oauth2-proxy's answer
 (replacing what the client sent), and the public host removes it.

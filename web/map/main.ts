@@ -408,6 +408,8 @@ async function meetWrite(call: Promise<MeetState>) {
 
 // ---- pictures
 const by = () => localStorage.getItem("map-by");
+/** This page's link to hand out: on the public host, wherever the page was opened. */
+const own = () => view.url ?? location.origin + location.pathname;
 
 function pictureDone(e: EntryWritten, text: string) {
   view = { ...view, entries: view.entries.map((x) => (x.id === e.id ? e : x)) };
@@ -591,7 +593,7 @@ function act(name: string, data: DOMStringMap) {
   }
   if (name === "fly") return mapView.flyTo(Number(data.lat), Number(data.lon), PLACE_ZOOM);
   if (name === "link") {
-    const base = view.view_url ?? (editable ? null : location.origin + location.pathname);
+    const base = view.view_url ?? (editable ? null : own());
     if (!base) return toast("Es gibt noch keinen Link zum Ansehen.");
     return void shareLink(`${base}?e=${id}`, entry(id)?.name ?? view.map.title);
   }
@@ -685,9 +687,8 @@ function fabs() {
     mapView.fitAll(free(), true);
   };
   if (view.meet_enabled) $("meet").onclick = () => (pane.kind === "meet" ? closePane() : openMeet());
-  const own = location.origin + location.pathname;
   if (!editable) {
-    $("share").onclick = () => void shareLink(own, view.map.title);
+    $("share").onclick = () => void shareLink(own(), view.map.title);
     return;
   }
   const menu = $("share-menu");
@@ -710,7 +711,7 @@ function fabs() {
   };
   $("share-edit").onclick = () => {
     shut();
-    void shareLink(own, view.map.title);
+    void shareLink(own(), view.map.title);
   };
   $("add").onclick = () => openForm({});
 }

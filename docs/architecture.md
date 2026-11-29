@@ -103,8 +103,10 @@ Contract: the map section at the end of `src/shared/api.ts`.
 - **Links.** A map has `view` and `edit` shares (`map_share`, both tokens stored readable, because
   the admin lists them). `POST /api/admin/maps` returns one of each. The logged-in `/` lists each
   map with its newest live edit link. The share button on a write link offers `view_url` (the
-  newest live view share) or the write link the page was opened with; on a read link it shares
-  that read link.
+  newest live view share) or `url`, the page's own link on the public host whichever host it was
+  opened on; on a read link it shares `url` too. Nobody needs a login on a map: the token is the
+  permission, and the name an editor may type into the form (`by`, kept on that device) is only
+  for the history.
 - **A leaked write link:** `trip map share <map> --role edit --label …`, `trip map share <map>
   --revoke <id>`, then send out the new link. A view link the same way with `--role view`.
 - **Data.** `entry.places` is JSON, an entry is edited as one unit. Every write stores the entry's
