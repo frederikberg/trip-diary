@@ -5,13 +5,21 @@ export interface ScreenPoint {
   key: string;
   x: number;
   y: number;
+  /** How far the marker reaches left and right of its point beyond a single pin, in pixels. */
+  wide?: number;
 }
 
-/** Puts each point into the first group whose first point lies within `radius` pixels, else starts a group. */
+/**
+ * Puts each point into the first group whose first point lies within `radius` pixels, else starts a
+ * group. A wide marker is a horizontal bar: the distance is counted from its nearer end.
+ */
 export function cluster(points: ScreenPoint[], radius: number): string[][] {
   const groups: { seed: ScreenPoint; keys: string[] }[] = [];
   for (const p of points) {
-    const g = groups.find((c) => Math.hypot(c.seed.x - p.x, c.seed.y - p.y) < radius);
+    const g = groups.find(
+      (c) =>
+        Math.hypot(Math.max(0, Math.abs(c.seed.x - p.x) - (c.seed.wide ?? 0) - (p.wide ?? 0)), c.seed.y - p.y) < radius,
+    );
     if (g) g.keys.push(p.key);
     else groups.push({ seed: p, keys: [p.key] });
   }
@@ -20,29 +28,16 @@ export function cluster(points: ScreenPoint[], radius: number): string[][] {
 
 /**
  * Points no farther than `metres` from a spot's first point share that spot (a household at one
- * address). Returns, per key of a spot holding two to `max` points, its horizontal offset in pixels:
- * the points side by side, `gap` apart, centred on the spot, in the order given.
+ * address). Returns the spots holding two or more points, each in the order given.
  */
-export function fanOut(
-  points: { key: string; lat: number; lon: number }[],
-  metres: number,
-  gap: number,
-  max: number,
-): Map<string, { spot: number; dx: number }> {
-  const spots: { seed: { lat: number; lon: number }; keys: string[] }[] = [];
+export function spots(points: { key: string; lat: number; lon: number }[], metres: number): string[][] {
+  const out: { seed: { lat: number; lon: number }; keys: string[] }[] = [];
   for (const p of points) {
-    const s = spots.find((c) => distanceM(c.seed, p) <= metres);
+    const s = out.find((c) => distanceM(c.seed, p) <= metres);
     if (s) s.keys.push(p.key);
-    else spots.push({ seed: p, keys: [p.key] });
+    else out.push({ seed: p, keys: [p.key] });
   }
-  const out = new Map<string, { spot: number; dx: number }>();
-  spots.forEach((s, spot) => {
-    if (s.keys.length < 2 || s.keys.length > max) return;
-    s.keys.forEach((k, i) => {
-      out.set(k, { spot, dx: (i - (s.keys.length - 1) / 2) * gap });
-    });
-  });
-  return out;
+  return out.filter((s) => s.keys.length > 1).map((s) => s.keys);
 }
 
 function distanceM(a: { lat: number; lon: number }, b: { lat: number; lon: number }): number {
@@ -55,4 +50,10 @@ function distanceM(a: { lat: number; lon: number }, b: { lat: number; lon: numbe
 export function centroid(points: { lat: number; lon: number }[]): { lat: number; lon: number } {
   const n = points.length;
   return { lat: points.reduce((s, p) => s + p.lat, 0) / n, lon: points.reduce((s, p) => s + p.lon, 0) / n };
+}
+
+/** Names as one line: "A", "A & B", "A, B & C". */
+export function joinNames(names: string[]): string {
+  if (names.length < 2) return names[0] ?? "";
+  return `${names.slice(0, -1).join(", ")} & ${names.at(-1)}`;
 }

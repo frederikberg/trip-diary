@@ -7,6 +7,14 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+### Changed
+
+- Maps: people at one address (within 20 m) are one household on the map. Zoomed out they count into a cluster like any pins close together, so a couple shows as a 2. From street zoom on they stand as one row of faces with a single pointer to the address and their names on one line below; a tap on a face opens that person, a tap on the count zooms in to the row. Before, their pins stood apart, each pointing beside the address.
+
+### Fixed
+
+- Maps: a pin's pointer ends on its place; it pointed some metres south of it.
+
 ## [0.15.0] - 2026-11-22
 
 ### Added

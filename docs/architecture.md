@@ -188,9 +188,13 @@ Contract: the map section at the end of `src/shared/api.ts`.
   pill is fixed but never moved; the results end in room for the keyboard, and scrolling them
   closes it. The page itself is `position: fixed` outside the form, so it cannot bounce.
 - **Pins at one address.** Places a few metres apart (a household with an entry per person) share a
-  spot: once their cluster holds nothing else, their pins stand side by side instead of collapsing
-  into a number (`fanOut` in `cluster.ts`, limits beside `CLUSTER_RADIUS` in `map.ts`). The link
-  preview picture draws them on top of each other.
+  spot (`spots` in `cluster.ts`, the limits beside `CLUSTER_RADIUS` in `map.ts`). Zoomed out, each
+  of them counts into a cluster like any close pins, so the household shows as its number. From
+  street zoom on it is one marker: the faces in one white row, one pointer from its middle to the
+  spot, the names joined below; each face opens its person, and clustering treats the row as wide
+  as it is. A household with the selected person in it stays a row at any zoom; one too big for a
+  row stays a cluster that opens as a list. Every pointer, a single pin's too, ends on its place.
+  The link preview picture draws them on top of each other.
 - **Touch.** In peek the whole sheet drags; in half and full the head does and the body scrolls. A
   drag captures the pointer only after 8 px, so a tap stays a click on its row. Long press is timed in
   `map.ts` (iOS sends no `contextmenu`, Android does); the click some browsers send on release is
