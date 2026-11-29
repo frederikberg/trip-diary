@@ -653,19 +653,22 @@ async function phone(browser: Browser, stack: Stack) {
   await settle(p);
   check("a tap on the map closes the card", (await state(p)).pane === "list", await state(p));
 
-  // People at the very same spot: zooming cannot part them, so the cluster lists them.
-  for (const name of ["Zwilling Eins", "Zwilling Zwei"])
+  // Two people a few houses apart at the deepest zoom a cluster opens to: the cluster lists them.
+  for (const [name, lat] of [
+    ["Zwilling Eins", 49.5],
+    ["Zwilling Zwei", 49.50027],
+  ] as const)
     await stack.call("/api/admin/maps/freunde/entries", {
       method: "POST",
       admin: true,
-      json: { name, places: [{ label: "", address: "Inselweg 1", lat: 49.5, lon: 8.1 }] },
+      json: { name, places: [{ label: "", address: "Inselweg 1", lat, lon: 8.1 }] },
     });
   await p.evaluate(() => document.dispatchEvent(new Event("visibilitychange")));
   await settle(p, 400);
   await jump(p, 49.5, 8.1, 16);
   await settle(p, 700);
   const twin = (await markers(p)).find((m) => m.key.startsWith("c:"));
-  check("the same spot makes a cluster at any zoom", !!twin);
+  check("neighbours a few houses apart still cluster at zoom 16", !!twin);
   await t.tap((twin as Marker).x, (twin as Marker).y);
   await settle(p, 500);
   check(
@@ -1178,6 +1181,151 @@ async function desktop(browser: Browser, stack: Stack) {
   check("no errors on the desktop", errors.length === 0, errors.slice(0, 5));
 }
 
+// ---------------------------------------------------------------- people at one address
+/**
+ * The marker matching `selector` nearest to a place: how far its pointer ends from the place on
+ * screen, its faces and its name line. Markers off screen stay in the page.
+ */
+const nearest = (p: Page, selector: string, lat: number, lon: number) =>
+  p.evaluate(
+    ([sel, la, lo]) => {
+      const at = (window as unknown as People).people.point(la as number, lo as number);
+      const found = [...document.querySelectorAll(sel as string)].map((e) => {
+        const r = e.getBoundingClientRect();
+        return {
+          off: Math.hypot(r.left + r.width / 2 - at.x, r.bottom + 9 - at.y),
+          faces: e.querySelectorAll(".face").length,
+          sel: e.querySelectorAll(".face.sel").length,
+          name: e.querySelector(".n")?.textContent ?? "",
+        };
+      });
+      return found.sort((x, y) => x.off - y.off)[0] ?? null;
+    },
+    [selector, lat, lon] as const,
+  );
+
+async function households(browser: Browser, stack: Stack) {
+  const bonn = { lat: 50.729, lon: 7.098 };
+  // The middle of the three places, where their one pointer ends.
+  const kassel = { lat: 51.312707, lon: 9.47971 };
+  for (const [kind, opts, dx] of [
+    ["phone", phoneContext, 0],
+    ["desktop", { viewport: { width: 1440, height: 900 } }, -190],
+  ] as const) {
+    const ctx = await browser.newContext(opts);
+    const p = await ctx.newPage();
+    const errors: string[] = [];
+    await watch(p, errors);
+    await open(p, `${stack.base}/m/${stack.mapView}`);
+    const look = async (at: { lat: number; lon: number }, zoom: number) => {
+      await p.evaluate(
+        ([la, lo, z, x]) =>
+          (window as unknown as { people: { map: { easeTo(o: unknown): void } } }).people.map.easeTo({
+            center: [lo, la],
+            zoom: z,
+            offset: [x, -120],
+            duration: 0,
+          }),
+        [at.lat, at.lon, zoom, dx],
+      );
+      await settle(p, 700);
+    };
+    const near = async (at: { lat: number; lon: number }) => {
+      const pt = await p.evaluate(([la, lo]) => (window as unknown as People).people.point(la, lo), [
+        at.lat,
+        at.lon,
+      ] as const);
+      return (await markers(p)).filter((m) => Math.hypot(m.x - pt.x, m.y - pt.y) < 60);
+    };
+
+    await look(kassel, 13);
+    const counted = (await near(kassel)).find((m) => m.key.startsWith("c:"));
+    check(
+      `${kind}: three at one address count as a 3 below street zoom`,
+      counted?.key.split(",").length === 3,
+      counted,
+    );
+    await shot(p, `${kind}-31-household-3-zoom13`);
+    await look(bonn, 13);
+    const two = (await near(bonn)).find((m) => m.key.startsWith("c:"));
+    check(`${kind}: two at one address count as a 2`, two?.key.split(",").length === 2, two);
+    await shot(p, `${kind}-32-household-2-zoom13`);
+
+    for (const z of [15, 17]) {
+      await look(kassel, z);
+      const here = await near(kassel);
+      check(
+        `${kind}: at zoom ${z} the three stand as one row`,
+        here.length === 1 && !!here[0]?.key.startsWith("g:") && here[0].key.split(",").length === 3,
+        here,
+      );
+      const row = await nearest(p, ".household", kassel.lat, kassel.lon);
+      check(
+        `${kind}: at zoom ${z} the row has three faces and one name line`,
+        row?.faces === 3 && row.name === "Ilse, Olaf & Pepe",
+        row,
+      );
+      check(`${kind}: at zoom ${z} the row's one pointer ends on the address`, row != null && row.off < 2, row);
+      await shot(p, `${kind}-33-household-3-zoom${z}`);
+    }
+    await look(bonn, 16);
+    const pair = await nearest(p, ".household", bonn.lat, bonn.lon);
+    check(
+      `${kind}: two at one address stand as one row`,
+      pair?.faces === 2 && pair.name === "Emil & Nora" && pair.off < 2,
+      pair,
+    );
+    await shot(p, `${kind}-34-household-2-zoom16`);
+
+    // A single pin points at its place too.
+    const paula = { lat: 50.942, lon: 6.93 };
+    await look(paula, 15);
+    const pin = await nearest(p, ".pin", paula.lat, paula.lon);
+    check(`${kind}: a pin's pointer ends on its address`, pin != null && pin.off < 2, pin);
+
+    // A tap on the count zooms to the row; a tap on a face opens that person.
+    await look(kassel, 12.5);
+    const c = (await near(kassel)).find((m) => m.key.startsWith("c:")) as Marker;
+    if (kind === "phone") await p.touchscreen.tap(c.x, c.y);
+    else await p.mouse.click(c.x, c.y);
+    await settle(p, 900);
+    check(
+      `${kind}: a tap on the 3 zooms in to the row`,
+      (await state(p)).zoom >= 15 && (await nearest(p, ".household", kassel.lat, kassel.lon))?.faces === 3,
+      await state(p),
+    );
+    const face = await p.$$eval(".household .face", (fs) =>
+      fs
+        .filter((f) => f.getBoundingClientRect().left > 0 && f.getBoundingClientRect().left < innerWidth)
+        .map((f) => {
+          const r = f.getBoundingClientRect();
+          return { x: r.left + r.width / 2, y: r.top + r.height / 2 };
+        }),
+    );
+    const olaf = face[1] as { x: number; y: number };
+    if (kind === "phone") await p.touchscreen.tap(olaf.x, olaf.y);
+    else await p.mouse.click(olaf.x, olaf.y);
+    await settle(p, 700);
+    check(
+      `${kind}: a tap on a face opens that person`,
+      (await state(p)).pane === "card" && (await p.$eval(".sh-head .name", (e) => e.textContent)) === "Olaf",
+      await state(p),
+    );
+    check(`${kind}: that face carries the ring`, (await nearest(p, ".household", kassel.lat, kassel.lon))?.sel === 1);
+    await shot(p, `${kind}-35-household-selected`);
+    await look(kassel, 11);
+    const open3 = await nearest(p, ".household", kassel.lat, kassel.lon);
+    check(
+      `${kind}: with one of them open the row stays together when zoomed out`,
+      open3?.faces === 3 && open3.sel === 1 && open3.off < 2,
+      open3,
+    );
+    await shot(p, `${kind}-36-household-selected-zoom11`);
+    await ctx.close();
+    check(`${kind}: no errors around households`, errors.length === 0, errors.slice(0, 5));
+  }
+}
+
 const stack = await startStack(0);
 const browser = await chromium.launch({ executablePath: chromiumPath(), args: webglArgs });
 try {
@@ -1188,6 +1336,7 @@ try {
   await desktop(browser, stack);
   await meetPoint(browser, stack);
   await deadMap(stack);
+  await households(browser, stack);
 } catch (e) {
   check("the run finished", false, e instanceof Error ? e.message : String(e));
 } finally {

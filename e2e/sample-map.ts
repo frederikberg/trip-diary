@@ -1,5 +1,5 @@
 // A sample map with invented people and addresses: clusters in two cities, an entry with two places,
-// one without a place, a long name, an emoji. The fake geocoder answers for these streets.
+// one without a place, a long name, an emoji, households of two and three people at one address. The fake geocoder answers for these streets.
 import type { EntryCreate, MapCreated } from "../src/shared/api";
 import type { FakeGeoPlace, TestApp } from "../test/helpers";
 
@@ -32,6 +32,11 @@ export const SAMPLE_ENTRIES: EntryCreate[] = [
   { name: "Rosa & Ulf", places: [at("Elbchaussee 3, 22765 Hamburg", 53.545, 9.93)] },
   { name: "Wanda", places: [at("Königstraße 20, 70173 Stuttgart", 48.778, 9.178)] },
   { name: "Yusuf", places: [at("Zeil 10, 60313 Frankfurt am Main", 50.114, 8.68)] },
+  { name: "Nora", places: [at("Poppelsdorfer Allee 30, 53115 Bonn", 50.729, 7.098)] },
+  { name: "Emil", places: [at("Poppelsdorfer Allee 30, 53115 Bonn", 50.729, 7.098)] },
+  { name: "Ilse", places: [at("Wilhelmshöher Allee 50, 34119 Kassel", 51.3127, 9.4797)] },
+  { name: "Olaf", places: [at("Wilhelmshöher Allee 50, 34119 Kassel", 51.3127, 9.4797)] },
+  { name: "Pepe", emoji: "🐶", places: [at("Wilhelmshöher Allee 50, 34119 Kassel", 51.31272, 9.47973)] },
 ];
 
 export const SAMPLE_GEO: FakeGeoPlace[] = [

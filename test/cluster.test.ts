@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { centroid, cluster, fanOut } from "../web/map/cluster";
+import { centroid, cluster, joinNames, spots } from "../web/map/cluster";
 
 describe("cluster", () => {
   test("points within the radius group, far ones do not", () => {
@@ -40,28 +40,44 @@ describe("cluster", () => {
     ).toEqual({ lat: 51, lon: 7 });
   });
 
-  test("places at one address stand side by side, centred, in the given order", () => {
-    const fan = fanOut(
-      [
-        { key: "anja", lat: 52.4229192, lon: 9.8144382 },
-        { key: "oma", lat: 52.3660893, lon: 9.7713669 },
-        { key: "ludger", lat: 52.4229192, lon: 9.8144382 },
-        { key: "maja", lat: 52.42292, lon: 9.81444 },
-      ],
-      15,
-      52,
-      6,
-    );
-    expect([...fan.entries()]).toEqual([
-      ["anja", { spot: 0, dx: -52 }],
-      ["ludger", { spot: 0, dx: 0 }],
-      ["maja", { spot: 0, dx: 52 }],
-    ]);
+  test("a wide marker counts from its nearer end", () => {
+    const pts = [
+      { key: "row", x: 0, y: 0, wide: 30 },
+      { key: "near", x: 70, y: 0 },
+      { key: "far", x: 200, y: 0 },
+    ];
+    expect(cluster(pts, 44)).toEqual([["row", "near"], ["far"]]);
+    expect(cluster(pts.slice(1), 44)).toEqual([["near"], ["far"]]);
   });
 
-  test("a place alone, one farther than the distance, and a crowded spot get no offset", () => {
-    const crowd = Array.from({ length: 7 }, (_, i) => ({ key: `c${i}`, lat: 50, lon: 6 }));
-    const fan = fanOut([{ key: "a", lat: 51, lon: 7 }, { key: "b", lat: 51.0003, lon: 7 }, ...crowd], 15, 52, 6);
-    expect(fan.size).toBe(0);
+  test("places a few metres apart share a spot, in the given order", () => {
+    const home = spots(
+      [
+        { key: "ilse", lat: 51.3127, lon: 9.4797 },
+        { key: "alone", lat: 51.33, lon: 9.5 },
+        { key: "olaf", lat: 51.3127, lon: 9.4797 },
+        { key: "pepe", lat: 51.31275, lon: 9.47975 },
+      ],
+      20,
+    );
+    expect(home).toEqual([["ilse", "olaf", "pepe"]]);
+  });
+
+  test("a place alone and one farther than the distance share no spot", () => {
+    expect(
+      spots(
+        [
+          { key: "a", lat: 51, lon: 7 },
+          { key: "b", lat: 51.0003, lon: 7 },
+        ],
+        20,
+      ),
+    ).toEqual([]);
+  });
+
+  test("names join with commas and a final ampersand", () => {
+    expect(joinNames(["A"])).toBe("A");
+    expect(joinNames(["A", "B"])).toBe("A & B");
+    expect(joinNames(["A", "B", "C"])).toBe("A, B & C");
   });
 });

@@ -11,17 +11,24 @@ import {
   setWorkerUrl,
 } from "maplibre-gl";
 import type { Entry, Place } from "../../src/shared/api";
-import { centroid, cluster, fanOut } from "./cluster";
+import { centroid, cluster, joinNames, spots } from "./cluster";
 import style from "./style.json";
 import { esc, faceHtml, PALETTE } from "./util";
 
 /** Pins closer than this on screen, in pixels, become a cluster. */
 const CLUSTER_RADIUS = 44;
-/** Places this close, in metres, share a spot: their pins stand side by side instead of in a cluster. */
-const SAME_SPOT_M = 15;
-const FAN_GAP = 52;
-/** More pins than this on one spot stay a cluster that opens as a list. */
-const FAN_MAX = 6;
+/** Places this close, in metres, share a spot: a household at one address. */
+const SAME_SPOT_M = 20;
+/** From this zoom on a household stands as one row of faces with one pointer; below it, it counts into a cluster. */
+const HOUSEHOLD_ZOOM = 15;
+/** More people than this on one spot stay a cluster that opens as a list. */
+const HOUSEHOLD_MAX = 6;
+/** A pin's width, and a face's width and gap in a household's row, as in styles.css. */
+const PIN_W = 36;
+const FACE_W = 32;
+const FACE_GAP = 2;
+/** How far a pin's pointer reaches below its box, as in styles.css: the tip sits on the place. */
+const POINTER = 9;
 const LONG_PRESS_MS = 550;
 const LONG_PRESS_SLOP = 10;
 const CLICK_AFTER_PRESS_MS = 400;
@@ -141,8 +148,8 @@ export function createMap(el: HTMLElement, on: MapEvents): PeopleMap {
   map.keyboard.disableRotation();
 
   let items: Item[] = [];
-  /** Pins sharing a spot with others: which spot, and how far they stand from it. */
-  let fan = new Map<string, { spot: number; dx: number }>();
+  /** The household each place sharing a spot with others belongs to. */
+  let householdOf = new Map<string, Item[]>();
   let selected: number | null = null;
   let moving: Marker | null = null;
   let temp: Marker | null = null;
@@ -176,13 +183,33 @@ export function createMap(el: HTMLElement, on: MapEvents): PeopleMap {
 
   function pinElement(it: Item): HTMLElement {
     const e = document.createElement("div");
-    e.className = fan.has(it.key) ? "pin fan" : "pin";
+    e.className = "pin";
     e.dataset.entry = String(it.entry.id);
     e.style.background = PALETTE[it.entry.color % PALETTE.length] as string;
     e.innerHTML = `<span class="f${it.entry.emoji ? " emoji" : ""}">${faceHtml(it.entry)}</span><span class="n">${esc(it.entry.name)}</span>`;
     e.addEventListener("click", (ev) => {
       ev.stopPropagation();
       on.pin(it.entry.id, it.place.id);
+    });
+    return e;
+  }
+
+  /** The people at one spot as a row of faces with one pointer to the spot and their names below. */
+  function householdElement(unit: Item[]): HTMLElement {
+    const e = document.createElement("div");
+    e.className = "household";
+    e.innerHTML = `${unit
+      .map(
+        (it) =>
+          `<span class="face" data-entry="${it.entry.id}" style="background:${PALETTE[it.entry.color % PALETTE.length]}"><span class="f${it.entry.emoji ? " emoji" : ""}">${faceHtml(it.entry)}</span></span>`,
+      )
+      .join("")}<span class="n">${esc(joinNames(unit.map((it) => it.entry.name)))}</span>`;
+    e.querySelectorAll<HTMLElement>(".face").forEach((f, i) => {
+      const it = unit[i] as Item;
+      f.addEventListener("click", (ev) => {
+        ev.stopPropagation();
+        on.pin(it.entry.id, it.place.id);
+      });
     });
     return e;
   }
@@ -198,50 +225,83 @@ export function createMap(el: HTMLElement, on: MapEvents): PeopleMap {
     return e;
   }
 
-  /** Zooms to the group; a group that zooming cannot take apart opens as a list. */
+  /**
+   * Zooms to the group; a group that zooming cannot take apart opens as a list. A household alone
+   * zooms to where it stands as a row of faces.
+   */
   function openCluster(group: Item[]) {
+    const all = centroid(group.map((it) => it.place));
+    const home = householdOf.get((group[0] as Item).key);
+    if (home && group.every((it) => householdOf.get(it.key) === home)) {
+      if (home.length <= HOUSEHOLD_MAX && map.getZoom() < HOUSEHOLD_ZOOM)
+        map.easeTo({
+          center: [all.lon, all.lat],
+          zoom: HOUSEHOLD_ZOOM + 1,
+          offset: offset(on.padding()),
+          duration: 450,
+        });
+      else on.group([...new Set(group.map((it) => it.entry.id))], all);
+      return;
+    }
     const b = new LngLatBounds();
     for (const it of group) b.extend([it.place.lon, it.place.lat]);
     const p = pinPadding(on.padding());
     const cam = map.cameraForBounds(b, { padding: p, maxZoom: map.getMaxZoom() });
     if (!cam?.zoom || cam.zoom < map.getZoom() + 0.5 || map.getZoom() >= 16)
-      return on.group([...new Set(group.map((it) => it.entry.id))], centroid(group.map((it) => it.place)));
+      return on.group([...new Set(group.map((it) => it.entry.id))], all);
     map.fitBounds(b, { padding: p, duration: 450 });
   }
 
+  /** How far a household's row reaches beyond a single pin on each side, in pixels. */
+  const wide = (n: number) => (n * FACE_W + (n - 1) * FACE_GAP + 2 * FACE_GAP - PIN_W) / 2;
+
   function draw() {
-    const wanted = new Map<
-      string,
-      { at: { lat: number; lon: number }; make: () => HTMLElement; anchorPin: boolean; dx?: number }
-    >();
-    const single = (it: Item) => {
-      const dx = fan.get(it.key)?.dx ?? 0;
-      wanted.set(`p:${it.key}:${it.entry.rev}:${dx}`, {
-        at: it.place,
-        make: () => pinElement(it),
-        anchorPin: true,
-        dx,
-      });
+    const wanted = new Map<string, { at: { lat: number; lon: number }; make: () => HTMLElement; pointer: boolean }>();
+    /** A person's pin, or a household's row of faces. */
+    const put = (unit: Item[]) => {
+      const revs = unit.reduce((s, it) => s + it.entry.rev, 0);
+      const one = unit[0] as Item;
+      if (unit.length === 1)
+        wanted.set(`p:${one.key}:${one.entry.rev}`, { at: one.place, make: () => pinElement(one), pointer: true });
+      else
+        wanted.set(`g:${unit.map((it) => it.key).join(",")}:${revs}`, {
+          at: centroid(unit.map((it) => it.place)),
+          make: () => householdElement(unit),
+          pointer: true,
+        });
     };
     if (!moving) {
-      const free = items.filter((it) => it.entry.id !== selected);
-      for (const it of items) if (it.entry.id === selected) single(it);
-      const byKey = new Map(free.map((it) => [it.key, it]));
-      const points = free.map((it) => {
-        const p = map.project([it.place.lon, it.place.lat]);
-        return { key: it.key, x: p.x, y: p.y };
+      const together = map.getZoom() >= HOUSEHOLD_ZOOM;
+      const units = new Map<string, Item[]>();
+      for (const it of items) {
+        const home = householdOf.get(it.key);
+        const isSel = (x: Item) => x.entry.id === selected;
+        // A household with the selected person in it stands together at any zoom, out of clusters.
+        const unit = home && home.length <= HOUSEHOLD_MAX && (together || home.some(isSel)) ? home : [it];
+        const k = (unit[0] as Item).key;
+        if (units.has(k)) continue;
+        units.set(k, unit);
+      }
+      const free: [string, Item[]][] = [];
+      for (const [k, unit] of units) {
+        if (unit.some((it) => it.entry.id === selected)) put(unit);
+        else free.push([k, unit]);
+      }
+      const byKey = new Map(free);
+      const points = free.map(([key, unit]) => {
+        const at = centroid(unit.map((it) => it.place));
+        const p = map.project([at.lon, at.lat]);
+        return { key, x: p.x, y: p.y, wide: unit.length > 1 ? wide(unit.length) : 0 };
       });
       for (const keys of cluster(points, CLUSTER_RADIUS)) {
-        const group = keys.map((k) => byKey.get(k) as Item);
-        const spot = fan.get(group[0]?.key ?? "")?.spot;
-        if (group.length === 1 || (spot !== undefined && group.every((it) => fan.get(it.key)?.spot === spot)))
-          for (const it of group) single(it);
+        const group = keys.flatMap((k) => byKey.get(k) as Item[]);
+        if (keys.length === 1) put(group);
         else {
           const revs = group.reduce((s, it) => s + it.entry.rev, 0);
-          wanted.set(`c:${keys.join(",")}:${revs}`, {
+          wanted.set(`c:${group.map((it) => it.key).join(",")}:${revs}`, {
             at: centroid(group.map((it) => it.place)),
             make: () => clusterElement(group),
-            anchorPin: false,
+            pointer: false,
           });
         }
       }
@@ -254,18 +314,26 @@ export function createMap(el: HTMLElement, on: MapEvents): PeopleMap {
     for (const [k, w] of wanted)
       if (!shown.has(k)) {
         const m = new Marker(
-          w.anchorPin
-            ? { element: w.make(), anchor: "bottom", offset: [w.dx ?? 0, 8] }
+          w.pointer
+            ? { element: w.make(), anchor: "bottom", offset: [0, -POINTER] }
             : { element: w.make(), anchor: "center" },
         )
           .setLngLat([w.at.lon, w.at.lat])
           .addTo(map);
         shown.set(k, m);
       }
-    for (const [k, m] of shown) {
-      m.getElement().classList.toggle("sel", k.startsWith(`p:${selected}:`));
-      const id = Number(m.getElement().dataset.entry);
-      m.getElement().classList.toggle("dim", meet != null && !!id && !meet.members.has(id));
+    for (const m of shown.values()) {
+      const el = m.getElement();
+      const people = el.dataset.entry ? [el] : [...el.querySelectorAll<HTMLElement>("[data-entry]")];
+      for (const f of people) {
+        const id = Number(f.dataset.entry);
+        f.classList.toggle("sel", id === selected);
+        f.classList.toggle("dim", meet != null && !meet.members.has(id));
+      }
+      el.classList.toggle(
+        "has-sel",
+        people.some((f) => f.classList.contains("sel")),
+      );
     }
   }
 
@@ -372,12 +440,15 @@ export function createMap(el: HTMLElement, on: MapEvents): PeopleMap {
       items = entries.flatMap((entry) =>
         entry.places.map((place) => ({ key: `${entry.id}:${place.id}`, entry, place })),
       );
-      fan = fanOut(
+      const byKey = new Map(items.map((it) => [it.key, it]));
+      householdOf = new Map();
+      for (const keys of spots(
         items.map((it) => ({ key: it.key, lat: it.place.lat, lon: it.place.lon })),
         SAME_SPOT_M,
-        FAN_GAP,
-        FAN_MAX,
-      );
+      )) {
+        const home = keys.map((k) => byKey.get(k) as Item);
+        for (const k of keys) householdOf.set(k, home);
+      }
       draw();
     },
     select(entry) {
