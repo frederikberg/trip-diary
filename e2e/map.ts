@@ -1238,20 +1238,16 @@ async function households(browser: Browser, stack: Stack) {
       return (await markers(p)).filter((m) => Math.hypot(m.x - pt.x, m.y - pt.y) < 60);
     };
 
-    await look(kassel, 13);
+    await look(kassel, 11.5);
     const counted = (await near(kassel)).find((m) => m.key.startsWith("c:"));
-    check(
-      `${kind}: three at one address count as a 3 below street zoom`,
-      counted?.key.split(",").length === 3,
-      counted,
-    );
-    await shot(p, `${kind}-31-household-3-zoom13`);
-    await look(bonn, 13);
+    check(`${kind}: three at one address count as a 3 zoomed out`, counted?.key.split(",").length === 3, counted);
+    await shot(p, `${kind}-31-household-3-zoom11.5`);
+    await look(bonn, 11.5);
     const two = (await near(bonn)).find((m) => m.key.startsWith("c:"));
     check(`${kind}: two at one address count as a 2`, two?.key.split(",").length === 2, two);
-    await shot(p, `${kind}-32-household-2-zoom13`);
+    await shot(p, `${kind}-32-household-2-zoom11.5`);
 
-    for (const z of [15, 17]) {
+    for (const z of [13, 17]) {
       await look(kassel, z);
       const here = await near(kassel);
       check(
@@ -1262,7 +1258,7 @@ async function households(browser: Browser, stack: Stack) {
       const row = await nearest(p, ".household", kassel.lat, kassel.lon);
       check(
         `${kind}: at zoom ${z} the row has three faces and one name line`,
-        row?.faces === 3 && row.name === "Ilse, Olaf & Pepe",
+        row?.faces === 3 && row.name === "Pepe, Olaf, Ilse",
         row,
       );
       check(`${kind}: at zoom ${z} the row's one pointer ends on the address`, row != null && row.off < 2, row);
@@ -1272,7 +1268,7 @@ async function households(browser: Browser, stack: Stack) {
     const pair = await nearest(p, ".household", bonn.lat, bonn.lon);
     check(
       `${kind}: two at one address stand as one row`,
-      pair?.faces === 2 && pair.name === "Emil & Nora" && pair.off < 2,
+      pair?.faces === 2 && pair.name === "Nora, Emil" && pair.off < 2,
       pair,
     );
     await shot(p, `${kind}-34-household-2-zoom16`);
@@ -1284,14 +1280,14 @@ async function households(browser: Browser, stack: Stack) {
     check(`${kind}: a pin's pointer ends on its address`, pin != null && pin.off < 2, pin);
 
     // A tap on the count zooms to the row; a tap on a face opens that person.
-    await look(kassel, 12.5);
+    await look(kassel, 11.5);
     const c = (await near(kassel)).find((m) => m.key.startsWith("c:")) as Marker;
     if (kind === "phone") await p.touchscreen.tap(c.x, c.y);
     else await p.mouse.click(c.x, c.y);
     await settle(p, 900);
     check(
       `${kind}: a tap on the 3 zooms in to the row`,
-      (await state(p)).zoom >= 15 && (await nearest(p, ".household", kassel.lat, kassel.lon))?.faces === 3,
+      (await state(p)).zoom >= 12.5 && (await nearest(p, ".household", kassel.lat, kassel.lon))?.faces === 3,
       await state(p),
     );
     const face = await p.$$eval(".household .face", (fs) =>

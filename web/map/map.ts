@@ -11,7 +11,7 @@ import {
   setWorkerUrl,
 } from "maplibre-gl";
 import type { Entry, Place } from "../../src/shared/api";
-import { centroid, cluster, joinNames, spots } from "./cluster";
+import { centroid, cluster, spots } from "./cluster";
 import style from "./style.json";
 import { esc, faceHtml, PALETTE } from "./util";
 
@@ -20,7 +20,7 @@ const CLUSTER_RADIUS = 44;
 /** Places this close, in metres, share a spot: a household at one address. */
 const SAME_SPOT_M = 20;
 /** From this zoom on a household stands as one row of faces with one pointer; below it, it counts into a cluster. */
-const HOUSEHOLD_ZOOM = 15;
+const HOUSEHOLD_ZOOM = 12.5;
 /** More people than this on one spot stay a cluster that opens as a list. */
 const HOUSEHOLD_MAX = 6;
 /** A pin's width, and a face's width and gap in a household's row, as in styles.css. */
@@ -203,7 +203,7 @@ export function createMap(el: HTMLElement, on: MapEvents): PeopleMap {
         (it) =>
           `<span class="face" data-entry="${it.entry.id}" style="background:${PALETTE[it.entry.color % PALETTE.length]}"><span class="f${it.entry.emoji ? " emoji" : ""}">${faceHtml(it.entry)}</span></span>`,
       )
-      .join("")}<span class="n">${esc(joinNames(unit.map((it) => it.entry.name)))}</span>`;
+      .join("")}<span class="n">${esc(unit.map((it) => it.entry.name).join(", "))}</span>`;
     e.querySelectorAll<HTMLElement>(".face").forEach((f, i) => {
       const it = unit[i] as Item;
       f.addEventListener("click", (ev) => {
@@ -446,7 +446,10 @@ export function createMap(el: HTMLElement, on: MapEvents): PeopleMap {
         items.map((it) => ({ key: it.key, lat: it.place.lat, lon: it.place.lon })),
         SAME_SPOT_M,
       )) {
-        const home = keys.map((k) => byKey.get(k) as Item);
+        // Faces and names run from Z to A.
+        const home = keys
+          .map((k) => byKey.get(k) as Item)
+          .sort((a, b) => b.entry.name.localeCompare(a.entry.name, "de"));
         for (const k of keys) householdOf.set(k, home);
       }
       draw();

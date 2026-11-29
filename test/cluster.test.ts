@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { centroid, cluster, joinNames, spots } from "../web/map/cluster";
+import { centroid, cluster, spots } from "../web/map/cluster";
 
 describe("cluster", () => {
   test("points within the radius group, far ones do not", () => {
@@ -73,11 +73,5 @@ describe("cluster", () => {
         20,
       ),
     ).toEqual([]);
-  });
-
-  test("names join with commas and a final ampersand", () => {
-    expect(joinNames(["A"])).toBe("A");
-    expect(joinNames(["A", "B"])).toBe("A & B");
-    expect(joinNames(["A", "B", "C"])).toBe("A, B & C");
   });
 });
