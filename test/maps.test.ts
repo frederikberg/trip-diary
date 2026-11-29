@@ -144,8 +144,16 @@ describe("the view", () => {
     expect(v.editable).toBe(false);
     expect(v.entries.map((e) => e.name)).toEqual(["Ärne", "Zoe", "Adam"]);
     expect(v.view_url).toBeNull();
+    expect(v.url).toBe(made.view.url);
     const etag = res.headers.get("etag") as string;
     expect((await app.call(`/api/m/${made.view.token}`, { headers: { "if-none-match": etag } })).status).toBe(304);
+  });
+
+  test("the write link to hand out is on the public host, also from the editing host", async () => {
+    const { made, app } = await setup();
+    const v = (await (await app.call(`/api/m/${made.edit.token}`, { editor: true })).json()) as MapView;
+    expect(v.can_purge).toBe(true);
+    expect(v.url).toBe(`https://trip.example.org/m/${made.edit.token}`);
   });
 
   test("an edit token gets the read link and the trash", async () => {
@@ -155,6 +163,7 @@ describe("the view", () => {
     const v = await view();
     expect(v.editable).toBe(true);
     expect(v.view_url).toBe(made.view.url);
+    expect(v.url).toBe(made.edit.url);
     expect(v.trash.map((x) => x.name)).toEqual(["A"]);
     expect((await view(made.view.token)).trash).toEqual([]);
   });

@@ -7,6 +7,12 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+## [0.16.2] - 2026-11-29
+
+### Fixed
+
+- Maps: the share button hands out the map's link on the public host. Opened on the editing host, it shared that host's address, which asks everyone but the editor to log in. The map view carries the link as `url`.
+
 ## [0.16.1] - 2026-11-29
 
 ### Changed

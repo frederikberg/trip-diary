@@ -38,7 +38,7 @@ browser ──► reverse proxy ──► trip-diary ──► Immich
 
 One Bun process serves the API, the media proxy and the client, and keeps everything in one SQLite
 file. The reverse proxy puts a login in front of a second hostname and tells the app who logged in
-through a header; only that host can edit. [docs/self-hosting.md](docs/self-hosting.md) has the details and the checks.
+through a header; only that host can edit a trip. [docs/self-hosting.md](docs/self-hosting.md) has the details and the checks.
 
 ## What you need
 

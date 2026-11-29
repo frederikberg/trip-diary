@@ -188,7 +188,7 @@ export function createMapRoutes(deps: MapDeps): MapRoutes {
       .filter((s) => s.role === role && !s.revoked_at)
       .at(-1);
 
-  function view(map: MapRow, editable: boolean, purge: boolean): MapView {
+  function view(map: MapRow, editable: boolean, purge: boolean, token: string | null): MapView {
     const rows = store.entries(map.id).map(entryOut);
     const handout = editable ? liveShare(map, "view") : undefined;
     return {
@@ -199,6 +199,7 @@ export function createMapRoutes(deps: MapDeps): MapRoutes {
       editable,
       rev: map.rev,
       view_url: handout ? shareUrl(handout.token) : null,
+      url: token ? shareUrl(token) : null,
       trash: editable
         ? rows
             .filter((e) => e.deleted_at)
@@ -322,7 +323,7 @@ export function createMapRoutes(deps: MapDeps): MapRoutes {
     const purge = canPurge(share, req);
     const tag = etag(map, share.role, "m", purge);
     if (req.headers.get("if-none-match") === tag) return empty(304, { etag: tag });
-    const data = JSON.stringify(view(map, share.role === "edit", purge)).replace(/</g, "\\u003c");
+    const data = JSON.stringify(view(map, share.role === "edit", purge, token)).replace(/</g, "\\u003c");
     const html = deps.html
       .replace("<!--MAP-->", () => data)
       .replace("<!--OG-->", () => openGraph(map))
@@ -569,7 +570,7 @@ export function createMapRoutes(deps: MapDeps): MapRoutes {
       const purge = canPurge(share, req);
       const tag = etag(map, share.role, "a", purge);
       if (req.headers.get("if-none-match") === tag) return empty(304, { etag: tag });
-      return json(view(map, share.role === "edit", purge), 200, { etag: tag, "cache-control": "no-cache" });
+      return json(view(map, share.role === "edit", purge, token), 200, { etag: tag, "cache-control": "no-cache" });
     }
     if (rest === "/geocode" && req.method === "GET") return geocode(`share-${share.id}`, url);
     const read = req.method === "GET" ? reads(map, rest) : null;
@@ -646,7 +647,7 @@ export function createMapRoutes(deps: MapDeps): MapRoutes {
     const sub = m[2] ?? "";
     if (sub === "") {
       if (method === "GET") {
-        const v: MapAdminView = { ...view(map, true, true), shares: store.mapShares(map.id).map(shareOut) };
+        const v: MapAdminView = { ...view(map, true, true, null), shares: store.mapShares(map.id).map(shareOut) };
         return json(v);
       }
       if (method === "PATCH") {

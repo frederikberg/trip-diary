@@ -666,6 +666,11 @@ export interface MapView {
   rev: number;
   /** Edit tokens: the read link to hand out (the newest live view share). Null otherwise, or when there is none. */
   view_url: string | null;
+  /**
+   * This token's own link on the public host (`server.public_url`), whichever host the page was
+   * opened on: the editing host's login stands in front of anyone else. Null in the admin view.
+   */
+  url: string | null;
   /** Edit tokens: the deleted entries, newest first. Empty otherwise. */
   trash: Entry[];
   /** True when this request may delete trashed entries for good: an edit token on the editing host, or the admin. */
