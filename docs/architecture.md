@@ -188,10 +188,10 @@ Contract: the map section at the end of `src/shared/api.ts`.
   pill is fixed but never moved; the results end in room for the keyboard, and scrolling them
   closes it. The page itself is `position: fixed` outside the form, so it cannot bounce.
 - **Pins at one address.** Places a few metres apart (a household with an entry per person) share a
-  spot (`spots` in `cluster.ts`, the limits beside `CLUSTER_RADIUS` in `map.ts`). Zoomed out, each
-  of them counts into a cluster like any close pins, so the household shows as its number. From
-  street zoom on it is one marker: the faces in one white row, one pointer from its middle to the
-  spot, the names joined below; each face opens its person, and clustering treats the row as wide
+  spot (`spots` in `cluster.ts`, the limits beside `CLUSTER_RADIUS` in `map.ts`). Zoomed out past a
+  city, each of them counts into a cluster like any close pins, so the household shows as its
+  number. Closer in it is one marker: the faces in one white row, one pointer from its middle to
+  the spot, the names below, both from Z to A; each face opens its person, and clustering treats the row as wide
   as it is. A household with the selected person in it stays a row at any zoom; one too big for a
   row stays a cluster that opens as a list. Every pointer, a single pin's too, ends on its place.
   The link preview picture draws them on top of each other.

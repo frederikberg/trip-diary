@@ -51,9 +51,3 @@ export function centroid(points: { lat: number; lon: number }[]): { lat: number;
   const n = points.length;
   return { lat: points.reduce((s, p) => s + p.lat, 0) / n, lon: points.reduce((s, p) => s + p.lon, 0) / n };
 }
-
-/** Names as one line: "A", "A & B", "A, B & C". */
-export function joinNames(names: string[]): string {
-  if (names.length < 2) return names[0] ?? "";
-  return `${names.slice(0, -1).join(", ")} & ${names.at(-1)}`;
-}

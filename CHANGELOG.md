@@ -7,6 +7,13 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+## [0.16.1] - 2026-11-29
+
+### Changed
+
+- Maps: a household stands as its row of faces from zoom 12.5 on (a whole city in view) instead of 15, and shows as a number only further out.
+- Maps: a household's faces and names run from Z to A, the names separated by commas.
+
 ## [0.16.0] - 2026-11-29
 
 ### Changed
