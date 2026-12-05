@@ -7,6 +7,16 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+## [0.16.3] - 2026-12-05
+
+### Security
+
+- DOMPurify 3.5.0, which closes gaps in how it sanitizes when hooks or custom elements re-insert removed nodes.
+
+### Changed
+
+- Dependency updates: Bun 1.4.5 (runtime image), MapLibre GL 6.19.0, marked 18.2.1.
+
 ## [0.16.2] - 2026-11-29
 
 ### Fixed
