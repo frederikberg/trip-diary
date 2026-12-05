@@ -7,6 +7,12 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+## [0.16.4] - 2026-12-05
+
+### Changed
+
+- DOMPurify 3.5.1.
+
 ## [0.16.3] - 2026-12-05
 
 ### Security
