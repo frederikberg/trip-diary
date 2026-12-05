@@ -22,7 +22,7 @@
     "selftest": "bun e2e/selftest.ts"
   },
   "dependencies": {
-    "dompurify": "3.4.17",
+    "dompurify": "3.5.0",
     "leaflet": "1.9.4",
     "maplibre-gl": "6.16.0",
     "marked": "18.1.3",
