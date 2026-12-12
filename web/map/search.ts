@@ -7,10 +7,7 @@ const DEBOUNCE_MS = 350;
 const MIN_GEOCODE = 3;
 
 export type Addresses =
-  | { state: "idle" }
-  | { state: "loading" }
-  | { state: "hits"; hits: GeoHit[] }
-  | { state: "down" };
+  { state: "idle" } | { state: "loading" } | { state: "hits"; hits: GeoHit[] } | { state: "down" };
 
 export interface SearchEvents {
   open(): void;
