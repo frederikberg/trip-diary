@@ -7,6 +7,12 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+## [0.16.5] - 2026-12-12
+
+### Changed
+
+- marked 18.3.0, MapLibre GL JS 6.20.0.
+
 ## [0.16.4] - 2026-12-05
 
 ### Changed
