@@ -24,7 +24,7 @@
   "dependencies": {
     "dompurify": "3.5.3",
     "leaflet": "1.9.4",
-    "maplibre-gl": "6.23.0",
+    "maplibre-gl": "6.23.1",
     "marked": "18.4.2",
     "photoswipe": "5.4.4"
   },
