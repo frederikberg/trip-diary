@@ -11,7 +11,7 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Changed
 
-- DOMPurify 3.5.3, marked 18.4.2, MapLibre GL JS 6.22.0.
+- Bun 1.5.0 (runtime image), DOMPurify 3.5.3, marked 18.4.2, MapLibre GL JS 6.23.0.
 
 ## [0.16.5] - 2026-12-12
 
