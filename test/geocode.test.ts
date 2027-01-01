@@ -103,7 +103,7 @@ describe("Geocoder", () => {
     await g.search("a", "Musterweg 1");
     await g.search("a", "Musterweg 1");
     await g.search("a", "Musterweg 2");
-    expect(g.search("a", "Musterweg 3")).rejects.toMatchObject({ status: 429 });
+    await expect(g.search("a", "Musterweg 3")).rejects.toMatchObject({ status: 429 });
     await g.search("b", "Musterweg 3");
     t = 60_001;
     await g.search("a", "Musterweg 4");
@@ -114,7 +114,7 @@ describe("Geocoder", () => {
     geo.failNext = 1;
     expect(await g.search("t", "Musterweg")).toHaveLength(1);
     expect(geo.requests).toHaveLength(2);
-    expect(g.search("t", "Musterweg 9")).rejects.toMatchObject({ status: 429 });
+    await expect(g.search("t", "Musterweg 9")).rejects.toMatchObject({ status: 429 });
   });
 
   test("a failing upstream is a 502, and is not cached", async () => {

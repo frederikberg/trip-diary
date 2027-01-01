@@ -320,7 +320,7 @@ describe("travel", () => {
     expect(routers.trainRequests[0]?.userAgent).toBe("trip-diary/test");
     routers.trainFails = 500;
     const c = eva("Passau Hbf");
-    expect(t.trainMinutes(b, c, "2026-11-07T09:00:00+01:00")).rejects.toBeInstanceOf(TravelError);
+    await expect(t.trainMinutes(b, c, "2026-11-07T09:00:00+01:00")).rejects.toBeInstanceOf(TravelError);
   });
 
   test("no connection is asked again after a day, a time is not", async () => {
