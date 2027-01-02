@@ -1,6 +1,6 @@
 {
   "name": "trip-diary",
-  "version": "0.16.6",
+  "version": "0.16.7",
   "description": "A map diary of a trip: walked GPX tracks, numbered notes and photos from your own Immich, behind your own login proxy.",
   "license": "MIT",
   "author": "Frederik Berg",
@@ -24,8 +24,8 @@
   "dependencies": {
     "dompurify": "3.5.3",
     "leaflet": "1.9.4",
-    "maplibre-gl": "6.23.0",
-    "marked": "18.4.2",
+    "maplibre-gl": "6.23.1",
+    "marked": "18.4.5",
     "photoswipe": "5.4.4"
   },
   "devDependencies": {
